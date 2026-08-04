@@ -1,0 +1,19 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: streaming-pipeline-redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    # AOF persistence so the `events`/`aggregates` streams and consumer-group
+    # offsets survive a Redis restart mid-demo.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  redis-data:
