@@ -1,10 +1,10 @@
 """
-Bounded, self-contained run of the full pipeline for the dashboard's "Run Demo" button.
+Bounded, self-contained run of the full pipeline from a single command.
 
 Unlike producer.py/consumer.py/dashboard.py (which are meant to run indefinitely across
-several terminals for an interview walkthrough -- see README.md), this script drives the
+several terminals for a live walkthrough -- see README.md), this script drives the
 same real components end-to-end for a fixed ~50s window and prints a readable transcript,
-so it fits a single "press button, wait, read output" invocation.
+so the whole story fits in one "run it, wait, read the output" invocation.
 
 Demonstrates, against real Redis (no mocks): consumer-group load balancing, a consumer
 dying mid-stream, the survivor's periodic XAUTOCLAIM reclaiming its pending messages with

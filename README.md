@@ -3,21 +3,21 @@
 A locally-runnable streaming data pipeline: a simulated e-commerce event
 producer feeds a Redis Stream, one or more consumers read it as a consumer
 group and compute windowed aggregates + metrics, and a Streamlit dashboard
-gives a live queryable view. Built to demonstrate real-time/streaming
-engineering fundamentals (consumer groups, offsets, lag, at-least-once
-delivery, windowed aggregation) in a session-length local demo.
+gives a live queryable view. It covers the fundamentals of
+real-time/streaming engineering (consumer groups, offsets, lag, at-least-once
+delivery, windowed aggregation) in a demo you can run locally in minutes.
 
 ## Why Redis Streams, not Kafka
 
 Redis Streams supports consumer groups, per-consumer offsets/acknowledgement
 (`XREADGROUP` / `XACK`), and pending-entry lists (`XPENDING` / `XCLAIM` /
-`XAUTOCLAIM`) -- the same conceptual primitives interviewers associate with
+`XAUTOCLAIM`) -- the same conceptual primitives as
 Kafka (partitions -> consumer groups, offset lag, at-least-once delivery) --
 while standing up as a single `docker-compose up`, with zero
 Zookeeper/broker-cluster configuration. That makes it far faster to demo and
-iterate on locally than a Kafka+ZK (or KRaft) stack, while still being more
-"real" for portfolio credibility than an in-process asyncio queue, which has
-no persistence, no consumer groups, and nothing to show as "lag."
+iterate on locally than a Kafka+ZK (or KRaft) stack, while still being a
+real broker, unlike an in-process asyncio queue, which has no persistence, no
+consumer groups, and nothing to show as "lag."
 
 **No-Docker fallback** (documented, not built this iteration): swap the
 `redis.Redis(...)` client construction in `config.py`-consuming scripts for
@@ -96,7 +96,21 @@ pip install -r requirements.txt
 copy .env.example .env
 ```
 
-## Run order
+## Quick demo (one command)
+
+With Redis running (`docker-compose up -d`) and dependencies installed:
+
+```bash
+python run_demo.py
+```
+
+This runs the real producer against real Redis for about a minute: it builds a
+backlog, leaves part of it claimed-but-unacked by a simulated dead consumer,
+starts a live consumer that reclaims those messages with `XAUTOCLAIM`, confirms
+they were processed rather than dropped, and ends with a query against the
+SQLite history, printing a readable transcript throughout.
+
+## Run order (live, multi-terminal)
 
 Open three (or four) terminals:
 
@@ -122,7 +136,7 @@ Then open the URL Streamlit prints (default `http://localhost:8501`).
 - `producer.py --rate <events/sec> --duration <seconds>` -- `--duration` omitted runs until Ctrl+C.
 - `consumer.py --consumer-name <name> --db-path <path>` -- `--consumer-name` is required so multiple instances don't collide.
 
-## Demo script (interview walkthrough)
+## Demo script (live walkthrough)
 
 1. **Show the architecture diagram** above -- explain the Kafka-primitive mapping (partitions -> consumer groups; offsets -> stream IDs; `XACK` -> commit).
 2. **Start Redis + producer**, `XLEN events` climbs with no consumer running -- open the dashboard and point at the "no active consumers / lag increasing" banner. This is the lag story with nothing consuming.
@@ -146,7 +160,7 @@ Then open the URL Streamlit prints (default `http://localhost:8501`).
 - **Zero consumers active**: dashboard checks each consumer's `last_seen` heartbeat in the `metrics` hash and shows an explicit warning banner instead of an empty/broken-looking UI.
 - **Unbounded stream growth**: both `events` and `aggregates` streams are written with `XADD ... MAXLEN ~ 10000` (approximate trim).
 - **Out-of-order / late arrivals**: windowing buckets on the event's embedded producer timestamp (`ts` field), not wall-clock arrival time; a window is only flushed once its end time is `WINDOW_GRACE_SECONDS` (3s) in the past, giving slightly-late messages time to land in the right bucket.
-- **Revenue realism**: `order_placed.revenue` and `cart_abandoned.cart_value` are clamped to `[5, 500]` / `[5, 300]` so aggregate totals stay plausible.
+- **Revenue realism**: `order_placed.revenue` and `cart_abandoned.cart_value` are drawn from `[5, 500]` / `[5, 300]` so aggregate totals stay plausible.
 
 ## Files
 
@@ -157,6 +171,7 @@ Then open the URL Streamlit prints (default `http://localhost:8501`).
 | `consumer.py` | consumer-group reader, windowing, metrics, SQLite writer |
 | `db.py` | SQLite schema + insert/query helpers |
 | `dashboard.py` | Streamlit live dashboard |
+| `run_demo.py` | bounded one-command demo of the whole pipeline (~50s) |
 | `docker-compose.yml` | single Redis service |
 | `.env.example` | config template |
 
@@ -164,4 +179,4 @@ Then open the URL Streamlit prints (default `http://localhost:8501`).
 
 Real Kafka/cloud broker, multi-node/K8s deployment, exactly-once semantics,
 schema registry, auth/security hardening, any LLM step, automated test
-suite/CI. See the planning spec for rationale.
+suite/CI.
