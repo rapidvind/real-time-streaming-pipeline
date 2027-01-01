@@ -1,5 +1,7 @@
 # Real-Time Streaming Pipeline (Redis Streams demo)
 
+[![Tests](https://github.com/rapidvind/real-time-streaming-pipeline/actions/workflows/tests.yml/badge.svg)](https://github.com/rapidvind/real-time-streaming-pipeline/actions/workflows/tests.yml)
+
 A locally-runnable streaming data pipeline: a simulated e-commerce event
 producer feeds a Redis Stream, one or more consumers read it as a consumer
 group and compute windowed aggregates + metrics, and a Streamlit dashboard
@@ -162,6 +164,15 @@ Then open the URL Streamlit prints (default `http://localhost:8501`).
 - **Out-of-order / late arrivals**: windowing buckets on the event's embedded producer timestamp (`ts` field), not wall-clock arrival time; a window is only flushed once its end time is `WINDOW_GRACE_SECONDS` (3s) in the past, giving slightly-late messages time to land in the right bucket.
 - **Revenue realism**: `order_placed.revenue` and `cart_abandoned.cart_value` are drawn from `[5, 500]` / `[5, 300]` so aggregate totals stay plausible.
 
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest tests -v
+```
+
+The tests run against [fakeredis](https://github.com/cunla/fakeredis-py), an in-memory Redis, so they need no Docker. They cover: events bucketing by their embedded timestamp even when they arrive out of order; a flushed window landing in the aggregates stream, the snapshot hash and SQLite with correct counts, revenue and error rate; open windows staying open until the grace period passes; consumer-group creation being safe to repeat; a surviving consumer reclaiming, aggregating and acking messages a dead consumer left pending; and producer events being flat strings within their value ranges. CI runs them on every push.
+
 ## Files
 
 | File | Purpose |
@@ -174,9 +185,10 @@ Then open the URL Streamlit prints (default `http://localhost:8501`).
 | `run_demo.py` | bounded one-command demo of the whole pipeline (~50s) |
 | `docker-compose.yml` | single Redis service |
 | `.env.example` | config template |
+| `tests/test_pipeline.py` | tests (fakeredis, no Docker needed) |
+| `requirements-dev.txt` | runtime + test dependencies |
 
 ## Out of scope (this iteration)
 
 Real Kafka/cloud broker, multi-node/K8s deployment, exactly-once semantics,
-schema registry, auth/security hardening, any LLM step, automated test
-suite/CI.
+schema registry, auth/security hardening, any LLM step.
